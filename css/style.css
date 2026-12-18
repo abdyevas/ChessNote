@@ -345,6 +345,8 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
   font-size: 14px;
 }
 .icon-btn:hover { color: var(--danger); background: #3d424c; }
+.icon-btn.edit { font-size: 16px; }
+.icon-btn.edit:hover { color: var(--accent); }
 
 /* ---------- Подсказки под доской ---------- */
 .hints { width: var(--size); margin-top: 6px; }

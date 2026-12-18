@@ -192,6 +192,7 @@
     dirty = false;
     const input = $('tpl-name');
     input.value = draft.name;
+    $('edit-banner').textContent = tpl ? 'Редактирование шаблона' : 'Запись шаблона';
     input.classList.remove('invalid');
     resetUI();
     update();
@@ -246,6 +247,25 @@
     parent.children.splice(parent.children.indexOf(node), 1);
     dirty = true;
     resetUI();
+    update();
+  }
+
+  /** Ближайшая развилка на пути, где мы идём не по главной линии: { parent, node }. */
+  function branchPoint() {
+    for (let k = path.length - 1; k >= 0; k--) {
+      const parent = k ? path[k - 1] : draft.root;
+      if (parent.children.indexOf(path[k]) > 0) return { parent, node: path[k] };
+    }
+    return null;
+  }
+
+  function promoteBranch() {
+    const bp = branchPoint();
+    if (!bp) return;
+    const list = bp.parent.children;
+    list.splice(list.indexOf(bp.node), 1);
+    list.unshift(bp.node);
+    dirty = true;
     update();
   }
 
@@ -314,7 +334,10 @@
       box.classList.add('hidden');
     }
     $('btn-undo').disabled = !history.length;
-    if (isEdit()) $('tpl-delmove').disabled = !path.length;
+    if (isEdit()) {
+      $('tpl-delmove').disabled = !path.length;
+      $('tpl-promote').disabled = !branchPoint();
+    }
   }
 
   function renderMoves() {
@@ -501,6 +524,7 @@
             <span class="tpl-title">${esc(t.name)}</span>
             <span class="tpl-meta">${moves} ${plural(moves, 'ход', 'хода', 'ходов')} · ${lines} ${plural(lines, 'линия', 'линии', 'линий')}</span>
           </button>
+          <button class="icon-btn edit" data-act="edit" title="Редактировать шаблон">✎</button>
           <button class="icon-btn" data-act="delete" title="Удалить шаблон">✕</button>
         </div>`;
     }).join('');
@@ -635,6 +659,7 @@
   $('tpl-save').addEventListener('click', saveDraft);
   $('tpl-cancel').addEventListener('click', cancelDraft);
   $('tpl-delmove').addEventListener('click', deleteCurrentMove);
+  $('tpl-promote').addEventListener('click', promoteBranch);
   $('tpl-name').addEventListener('input', (e) => { dirty = true; e.target.classList.remove('invalid'); });
   $('tpl-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveDraft(); });
   $('tpl-list').addEventListener('click', (e) => {
