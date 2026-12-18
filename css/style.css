@@ -390,3 +390,4 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
 .chip:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 .chip .move-num { color: inherit; opacity: .7; margin-right: 3px; font-weight: 400; }
 .sq.hint-sq { background-image: linear-gradient(rgba(70, 140, 230, .5), rgba(70, 140, 230, .5)); }
+.hints.hidden { display: none; }

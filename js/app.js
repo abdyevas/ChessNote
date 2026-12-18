@@ -391,9 +391,12 @@
   }
 
   function scrollMoves(el) {
+    // Прокручиваем только список ходов, а не всю страницу
     const cur = el.querySelector('.move.current');
-    if (cur) cur.scrollIntoView({ block: 'nearest' });
-    else if (!curPly()) el.scrollTop = 0;
+    if (!cur) { if (!curPly()) el.scrollTop = 0; return; }
+    const r = cur.getBoundingClientRect(), box = el.getBoundingClientRect();
+    if (r.top < box.top) el.scrollTop -= box.top - r.top + 6;
+    else if (r.bottom > box.bottom) el.scrollTop += r.bottom - box.bottom + 6;
   }
 
   function renderCaptured() {
@@ -444,6 +447,7 @@
     const head = $('hints-head');
     const list = $('hints-list');
     const ply = curPly();
+    $('hints').classList.remove('hidden');
 
     if (isEdit()) {
       const children = currentNode().children;
@@ -455,11 +459,8 @@
       return;
     }
 
-    if (!templates.length) {
-      head.innerHTML = 'Подсказки по шаблонам';
-      list.innerHTML = '<p class="hints-empty">Нажмите «+» в разделе «Шаблоны» справа, чтобы записать первую схему. Когда партия пойдёт по ней, здесь появятся подсказки.</p>';
-      return;
-    }
+    $('hints').classList.toggle('hidden', !templates.length);
+    if (!templates.length) return;
 
     const found = T.matches(index, shown());
     head.innerHTML = found.length
