@@ -42,9 +42,12 @@
       <circle cx="86" cy="34" r="6"/>`,
     k: `
       <rect x="17" y="80" width="66" height="10" rx="5"/>
-      <path d="M45 10 L55 10 L55 18 L63 18 L63 27 L55 27 L55 46 L45 46 L45 27 L37 27 L37 18 L45 18 Z"/>
-      <path d="M26 80 Q12 52 28 42 Q42 35 50 50 Q58 35 72 42 Q88 52 74 80 Z"/>
-      <rect x="25" y="68" width="50" height="12" rx="4"/>`,
+      <path d="M46.5 8 L53.5 8 L53.5 14 L59.5 14 L59.5 21 L53.5 21 L53.5 30 L46.5 30 L46.5 21 L40.5 21 L40.5 14 L46.5 14 Z"/>
+      <rect x="18" y="80" width="64" height="11" rx="4"/>
+      <path d="M25 66 C11 56 13 35 30 35 C40 35 46 41 50 50 C54 41 60 35 70 35 C87 35 89 56 75 66 Z"/>
+      <path d="M50 51 C42 42 41 32 50 27 C59 32 58 42 50 51 Z"/>
+      <rect x="24" y="63" width="52" height="18" rx="3"/>
+      <path class="line" d="M25 72 L75 72" fill="none"/>`,
   };
 
   function pieceSVG(p) {
