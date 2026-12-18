@@ -257,3 +257,136 @@ body {
 .nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .nav .btn { font-size: 16px; padding: 7px 0; }
 .promo-choices .piece { inset: 8%; }
+
+/* ---------- Режимы ---------- */
+body:not(.editing) .edit-only { display: none !important; }
+body.editing .game-only { display: none !important; }
+
+.edit-banner {
+  background: #6b5a2e;
+  color: #ffe9a8;
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.tpl-name {
+  font: inherit;
+  font-size: 15px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid #454a54;
+  background: var(--panel-2);
+  color: var(--text);
+  outline: none;
+}
+.tpl-name:focus { border-color: var(--accent); }
+.tpl-name.invalid { border-color: var(--danger); }
+.tpl-name.invalid::placeholder { color: #e88; }
+body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0, 0, .45); }
+
+/* ---------- Дерево ходов шаблона ---------- */
+.moves.tree { padding: 8px 12px; line-height: 1.9; }
+.moves.tree .move-num { margin-right: 3px; }
+.moves.tree .move { margin-left: 0; margin-right: 2px; }
+.var {
+  margin: 2px 0 2px 6px;
+  padding-left: 10px;
+  border-left: 2px solid #5a606c;
+  color: #c4c8cf;
+  font-size: 14px;
+}
+
+/* ---------- Список шаблонов ---------- */
+.tpl-section { display: flex; flex-direction: column; gap: 8px; }
+.tpl-head { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.tpl-head h2 { margin: 0; }
+.add-btn {
+  width: 34px; height: 34px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+  border-radius: 50%;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.add-btn:hover:not(:disabled) { background: #8fb85c; }
+.tpl-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
+.tpl-list .empty { color: var(--muted); font-size: 14px; margin: 0; }
+.tpl-item { display: flex; align-items: stretch; background: var(--panel-2); border-radius: 6px; }
+.tpl-open {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.tpl-open:hover { background: #3d424c; }
+.tpl-title { font-weight: 600; }
+.tpl-meta { font-size: 12px; color: var(--muted); }
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  padding: 0 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.icon-btn:hover { color: var(--danger); background: #3d424c; }
+
+/* ---------- Подсказки под доской ---------- */
+.hints { width: var(--size); margin-top: 6px; }
+.hints-head { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+.hints-head .count { background: var(--accent); color: #fff; border-radius: 10px; padding: 0 7px; margin-left: 4px; }
+.hints-list {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
+}
+.hints-empty { color: var(--muted); font-size: 14px; margin: 0; }
+.hint-card {
+  flex: 0 0 auto;
+  min-width: 220px;
+  max-width: 320px;
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scroll-snap-align: start;
+}
+.hint-title { font-weight: 700; font-size: 15px; }
+.hint-label { font-size: 12px; color: var(--muted); }
+.hint-line { font-size: 13px; color: var(--muted); }
+.hint-line .move-num { margin-right: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 14px;
+  border: 1px solid #4f5560;
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.chip:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip .move-num { color: inherit; opacity: .7; margin-right: 3px; font-weight: 400; }
+.sq.hint-sq { background-image: linear-gradient(rgba(70, 140, 230, .5), rgba(70, 140, 230, .5)); }

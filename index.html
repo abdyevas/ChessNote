@@ -25,20 +25,38 @@
         </div>
       </div>
       <div class="captured" id="captured-bottom"></div>
+
+      <section class="hints" id="hints">
+        <div class="hints-head" id="hints-head"></div>
+        <div class="hints-list" id="hints-list"></div>
+      </section>
     </section>
 
     <aside class="panel">
+      <!-- Режим записи шаблона -->
+      <div class="edit-only edit-banner" id="edit-banner">Запись шаблона</div>
+      <input class="edit-only tpl-name" id="tpl-name" type="text" maxlength="80"
+             placeholder="Название, например: Французская защита">
+
       <div class="status" id="status">
         <span class="turn-dot" id="turn-dot"></span>
         <span id="status-text">Ход белых</span>
       </div>
       <div class="result-box hidden" id="result-box"></div>
 
-      <div class="controls">
+      <div class="controls game-only">
         <button class="btn primary" id="btn-new">Новая игра</button>
         <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить ход</button>
         <button class="btn" id="btn-flip">Перевернуть доску</button>
       </div>
+
+      <div class="controls edit-only">
+        <button class="btn primary" id="tpl-save">Сохранить шаблон</button>
+        <button class="btn" id="tpl-cancel">Отмена</button>
+        <button class="btn" id="tpl-delmove" title="Удалить текущий ход и всё, что после него">Удалить ход</button>
+        <button class="btn" id="btn-flip2">Перевернуть доску</button>
+      </div>
+
       <label class="toggle">
         <input type="checkbox" id="auto-flip">
         Поворачивать доску к той стороне, чей ход
@@ -52,13 +70,22 @@
         <button class="btn" id="nav-start" title="В начало (Home)">⏮</button>
         <button class="btn" id="nav-prev" title="Назад (←)">◀</button>
         <button class="btn" id="nav-next" title="Вперёд (→)">▶</button>
-        <button class="btn" id="nav-end" title="К последнему ходу (End)">⏭</button>
+        <button class="btn" id="nav-end" title="В конец (End)">⏭</button>
+      </div>
+
+      <div class="game-only tpl-section">
+        <div class="tpl-head">
+          <h2>Шаблоны</h2>
+          <button class="btn add-btn" id="tpl-add" title="Записать новый шаблон">+</button>
+        </div>
+        <div class="tpl-list" id="tpl-list"></div>
       </div>
     </aside>
   </main>
 
   <script src="js/chess.js"></script>
   <script src="js/pieces.js"></script>
+  <script src="js/templates.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

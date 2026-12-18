@@ -1,13 +1,17 @@
 /*
- * Интерфейс: доска, ходы мышью (клик или перетаскивание), запись партии,
- * просмотр любой позиции и новое продолжение с неё (анализ).
+ * Интерфейс ChessNote.
+ * Два режима:
+ *  - игра: обычная партия с просмотром любых позиций и подсказками по шаблонам;
+ *  - запись шаблона: ходы складываются в дерево, из любой позиции можно сделать развилку.
  */
 (function () {
   'use strict';
 
   const C = window.Chess;
+  const T = window.Templates;
   const VS = '︎';
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
   const COLOR_NAME = { w: 'белых', b: 'чёрных' };
   const WINNER_NAME = { w: 'Белые', b: 'Чёрные' };
   const REASONS = {
@@ -19,21 +23,49 @@
 
   const $ = (id) => document.getElementById(id);
   const boardEl = $('board');
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  let mode = 'game';
+
+  // Игра
   let states;   // states[0] — начальная позиция, states[k] — после k-го полухода
-  let history;  // [{ san, move }], history[k] привёл к states[k + 1]
-  let view;     // индекс позиции, которая сейчас показана на доске
+  let history;  // [{ san, move }]
+  let view;     // какая позиция партии показана
+
+  // Запись шаблона
+  let draft = null;     // { id, name, root }
+  let path = [];        // узлы от корня до текущего
+  let editStates = [];  // позиции вдоль path, editStates[0] — начальная
+  let dirty = false;
+
+  // Шаблоны
+  let templates = T.load();
+  let index = T.buildIndex(templates);
+
   let status;
   let selected = null;
   let targets = new Map();
   let flipped = false;
   let autoFlip = false;
   let drag = null;
+  let hoverMove = null; // ход из подсказки, на который навели мышь
 
-  const shown = () => states[view];
-  const atEnd = () => view === history.length;
+  const isEdit = () => mode === 'edit';
+  const shown = () => (isEdit() ? editStates[editStates.length - 1] : states[view]);
+  const curPly = () => (isEdit() ? path.length : view);
+  const lastMove = () => (isEdit() ? path[path.length - 1] || null : view ? history[view - 1].move : null);
+  const atEnd = () => (isEdit() ? !currentNode().children.length : view === history.length);
+  const currentNode = () => path[path.length - 1] || draft.root;
 
   const pieceHTML = (p, cls = 'piece') => `<div class="${cls}">${window.pieceSVG(p)}</div>`;
+
+  function sanHTML(san) {
+    const fig = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
+    return esc(san).replace(/[KQRBN]/g, (ch) => `<span class="fig">${fig[ch]}${VS}</span>`);
+  }
+
+  /** Номер хода перед записью: «3.» для белых, «3…» для чёрных. */
+  const moveNum = (ply, force) => (ply % 2 === 0 ? `${ply / 2 + 1}.` : force ? `${(ply + 1) / 2}…` : '');
 
   // ---------- Партия ----------
 
@@ -41,49 +73,91 @@
     states = [C.initialState()];
     history = [];
     view = 0;
-    clearSelection();
-    hidePromotion();
+    resetUI();
     update();
   }
 
+  function resetUI() {
+    clearSelection();
+    hidePromotion();
+    hoverMove = null;
+  }
+
   function update() {
-    const keys = states.slice(0, view + 1).map(C.positionKey);
+    const keys = isEdit() ? editStates.map(C.positionKey) : states.slice(0, view + 1).map(C.positionKey);
     status = C.gameStatus(shown(), keys);
     if (autoFlip) flipped = shown().turn === 'b';
     render();
   }
 
-  function goTo(v) {
-    v = Math.max(0, Math.min(history.length, v));
-    if (v === view) return;
-    view = v;
-    clearSelection();
-    hidePromotion();
-    update();
-  }
-
   function commit(m) {
-    const san = C.toSAN(shown(), m);
-    // Ход из середины партии — продолжение после этой позиции заменяется новым
-    states.length = view + 1;
-    history.length = view;
-    states.push(C.applyMove(shown(), m));
-    history.push({ san, move: m });
-    view = history.length;
-    clearSelection();
-    hidePromotion();
+    if (isEdit()) {
+      const parent = currentNode();
+      let child = parent.children.find((n) => T.sameMove(n, m));
+      if (!child) {
+        child = { from: m.from, to: m.to, promo: m.promo || null, san: C.toSAN(shown(), m), children: [] };
+        parent.children.push(child); // если у узла уже были ходы — это новая развилка
+        dirty = true;
+      }
+      path.push(child);
+      editStates.push(C.applyMove(shown(), m));
+    } else {
+      const next = history[view];
+      if (next && T.sameMove(next.move, m)) {
+        view++; // тот же ход, что уже был в партии, — просто идём вперёд
+      } else {
+        const san = C.toSAN(shown(), m);
+        states.length = view + 1;
+        history.length = view;
+        states.push(C.applyMove(shown(), m));
+        history.push({ san, move: m });
+        view = history.length;
+      }
+    }
+    resetUI();
     update();
   }
 
   function undo() {
-    if (!history.length) return;
+    if (isEdit() || !history.length) return;
     states.pop();
     history.pop();
     view = history.length;
-    clearSelection();
-    hidePromotion();
+    resetUI();
     update();
   }
+
+  // ---------- Навигация ----------
+
+  function setPath(newPath) {
+    path = newPath;
+    editStates = [C.initialState()];
+    for (const node of path) {
+      const s = editStates[editStates.length - 1];
+      editStates.push(C.applyMove(s, T.findMove(s, node)));
+    }
+  }
+
+  function navTo(where) {
+    if (isEdit()) {
+      if (where === 'start') setPath([]);
+      if (where === 'prev' && path.length) { path.pop(); editStates.pop(); }
+      if (where === 'next' && currentNode().children.length) setPath(path.concat(currentNode().children[0]));
+      if (where === 'end') {
+        const p = path.slice();
+        let n = currentNode();
+        while (n.children.length) { n = n.children[0]; p.push(n); }
+        setPath(p);
+      }
+    } else {
+      const v = { start: 0, prev: view - 1, next: view + 1, end: history.length }[where];
+      view = Math.max(0, Math.min(history.length, v));
+    }
+    resetUI();
+    update();
+  }
+
+  // ---------- Выбор фигуры ----------
 
   function select(i) {
     selected = i;
@@ -107,19 +181,99 @@
     else commit(list[0]);
   }
 
+  // ---------- Шаблоны ----------
+
+  function startEditor(tpl) {
+    mode = 'edit';
+    draft = tpl
+      ? { id: tpl.id, name: tpl.name, root: JSON.parse(JSON.stringify(tpl.root)) }
+      : { id: null, name: '', root: { children: [] } };
+    setPath([]);
+    dirty = false;
+    const input = $('tpl-name');
+    input.value = draft.name;
+    input.classList.remove('invalid');
+    resetUI();
+    update();
+    if (!tpl) input.focus();
+  }
+
+  function exitEditor() {
+    mode = 'game';
+    draft = null;
+    path = [];
+    editStates = [];
+    resetUI();
+    update();
+  }
+
+  function saveDraft() {
+    const input = $('tpl-name');
+    const name = input.value.trim();
+    if (!name) {
+      input.classList.add('invalid');
+      input.focus();
+      return;
+    }
+    if (!draft.root.children.length) {
+      alert('В шаблоне пока нет ходов. Сделайте хотя бы один ход на доске.');
+      return;
+    }
+    const now = Date.now();
+    if (draft.id) {
+      const tpl = templates.find((t) => t.id === draft.id);
+      Object.assign(tpl, { name, root: draft.root, updated: now });
+    } else {
+      templates.push({ id: T.newId(), name, root: draft.root, created: now, updated: now });
+    }
+    T.save(templates);
+    index = T.buildIndex(templates);
+    exitEditor();
+  }
+
+  function cancelDraft() {
+    if (dirty && !confirm('Выйти без сохранения? Записанные ходы пропадут.')) return;
+    exitEditor();
+  }
+
+  function deleteCurrentMove() {
+    if (!path.length) return;
+    const node = path[path.length - 1];
+    if (node.children.length && !confirm('Удалить этот ход и все продолжения после него?')) return;
+    path.pop();
+    editStates.pop();
+    const parent = currentNode();
+    parent.children.splice(parent.children.indexOf(node), 1);
+    dirty = true;
+    resetUI();
+    update();
+  }
+
+  function deleteTemplate(id) {
+    const tpl = templates.find((t) => t.id === id);
+    if (!tpl || !confirm(`Удалить шаблон «${tpl.name}»?`)) return;
+    templates = templates.filter((t) => t.id !== id);
+    T.save(templates);
+    index = T.buildIndex(templates);
+    render();
+  }
+
   // ---------- Отрисовка ----------
 
   function render() {
+    document.body.classList.toggle('editing', isEdit());
     renderBoard();
     renderStatus();
     renderMoves();
     renderCaptured();
     renderNav();
+    renderHints();
+    renderTemplates();
   }
 
   function renderBoard() {
     const s = shown();
-    const last = view > 0 ? history[view - 1].move : null;
+    const last = lastMove();
     const checkSq = status.check ? C.kingSquare(s.board, s.turn) : -1;
     const html = [];
     for (let v = 0; v < 64; v++) {
@@ -128,6 +282,7 @@
       const p = s.board[i];
       const cls = ['sq', (r + c) % 2 ? 'dark' : 'light'];
       if (last && (i === last.from || i === last.to)) cls.push('last');
+      if (hoverMove && (i === hoverMove.from || i === hoverMove.to)) cls.push('hint-sq');
       if (i === selected) cls.push('selected');
       if (i === checkSq) cls.push('check');
       if (targets.has(i)) cls.push(p || targets.get(i)[0].ep ? 'target-capture' : 'target');
@@ -148,7 +303,6 @@
     const box = $('result-box');
     dot.className = 'turn-dot ' + s.turn;
     $('status-text').textContent = `Ход ${COLOR_NAME[s.turn]}`;
-
     if (status.over) {
       box.classList.remove('hidden');
       box.innerHTML = status.reason === 'checkmate'
@@ -160,15 +314,17 @@
       box.classList.add('hidden');
     }
     $('btn-undo').disabled = !history.length;
-  }
-
-  function sanHTML(san) {
-    const fig = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
-    return san.replace(/[KQRBN]/g, (ch) => `<span class="fig">${fig[ch]}${VS}</span>`);
+    if (isEdit()) $('tpl-delmove').disabled = !path.length;
   }
 
   function renderMoves() {
+    if (isEdit()) renderTree();
+    else renderGameMoves();
+  }
+
+  function renderGameMoves() {
     const el = $('moves');
+    el.classList.remove('tree');
     if (!history.length) {
       el.innerHTML = '<p class="empty">Партия ещё не началась. Белые ходят первыми.</p>';
     } else {
@@ -184,33 +340,80 @@
       const endStatus = C.gameStatus(states[states.length - 1], states.map(C.positionKey));
       if (endStatus.over) rows.push(`<div class="result-row">${endStatus.result}</div>`);
       el.innerHTML = rows.join('');
-      const cur = el.querySelector('.move.current');
-      if (atEnd()) el.scrollTop = el.scrollHeight;
-      else if (cur) cur.scrollIntoView({ block: 'nearest' });
+      scrollMoves(el);
     }
-
     const hint = $('view-hint');
-    if (!atEnd()) {
-      hint.textContent = 'Вы смотрите прошлую позицию. Если сделаете ход, партия продолжится с этого места.';
-      hint.classList.remove('hidden');
+    hint.textContent = 'Вы смотрите прошлую позицию. Если сделаете другой ход, партия продолжится с этого места.';
+    hint.classList.toggle('hidden', atEnd());
+  }
+
+  let treeNodes = [];
+
+  function renderTree() {
+    const el = $('moves');
+    el.classList.add('tree');
+    const cur = path[path.length - 1] || null;
+    treeNodes = [];
+    const tok = (node, ply, force) => {
+      treeNodes.push(node);
+      const num = moveNum(ply, force);
+      return (num ? `<span class="move-num">${num}</span>` : '')
+        + `<span class="move${node === cur ? ' current' : ''}" data-node="${treeNodes.length - 1}">${sanHTML(node.san)}</span> `;
+    };
+    const line = (node, ply, force) => {
+      let out = '';
+      let n = node;
+      while (n.children.length) {
+        const [main, ...alts] = n.children;
+        out += tok(main, ply, force);
+        force = false;
+        for (const alt of alts) {
+          out += `<div class="var">${tok(alt, ply, true)}${line(alt, ply + 1, false)}</div>`;
+          force = true;
+        }
+        n = main;
+        ply++;
+      }
+      return out;
+    };
+    if (!draft.root.children.length) {
+      el.innerHTML = '<p class="empty">Делайте ходы на доске — они запишутся в шаблон.<br>'
+        + 'Чтобы добавить развилку, вернитесь к нужному ходу (кликом по нему или стрелкой ◀) и сыграйте иначе.</p>';
     } else {
-      hint.classList.add('hidden');
+      el.innerHTML = `<div class="line">${line(draft.root, 0, false)}</div>`;
+      scrollMoves(el);
     }
+    const hint = $('view-hint');
+    hint.textContent = currentNode().children.length
+      ? 'Другой ход из этой позиции добавит развилку.'
+      : 'Конец линии: следующий ход продолжит её.';
+    hint.classList.remove('hidden');
+  }
+
+  function scrollMoves(el) {
+    const cur = el.querySelector('.move.current');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+    else if (!curPly()) el.scrollTop = 0;
   }
 
   function renderCaptured() {
-    const taken = { w: [], b: [] };
-    for (let k = 0; k < view; k++) {
-      const m = history[k].move;
-      if (m.captured) taken[m.piece[0]].push(m.captured);
-    }
-    const order = 'qrbnp';
-    const material = (color) => shown().board.reduce((sum, p) => sum + (p && p[0] === color ? VALUE[p[1]] : 0), 0);
+    // Взятые фигуры = начальный набор минус то, что осталось на доске
+    const board = shown().board;
+    const left = { w: {}, b: {} };
+    for (const p of board) if (p) left[p[0]][p[1]] = (left[p[0]][p[1]] || 0) + 1;
+    const takenBy = (color) => {
+      const victim = C.opp(color);
+      const out = [];
+      for (const t of 'qrbnp') {
+        for (let k = 0; k < START_COUNT[t] - (left[victim][t] || 0); k++) out.push(victim + t);
+      }
+      return out;
+    };
+    const material = (color) => board.reduce((sum, p) => sum + (p && p[0] === color ? VALUE[p[1]] : 0), 0);
     const diff = material('w') - material('b');
     const line = (color) => {
-      const list = taken[color].slice().sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1]));
       const adv = color === 'w' ? diff : -diff;
-      return list.map((p) => pieceHTML(p, 'mini')).join('') + (adv > 0 ? `<span class="adv">+${adv}</span>` : '');
+      return takenBy(color).map((p) => pieceHTML(p, 'mini')).join('') + (adv > 0 ? `<span class="adv">+${adv}</span>` : '');
     };
     const bottom = flipped ? 'b' : 'w';
     $('captured-bottom').innerHTML = line(bottom);
@@ -218,8 +421,88 @@
   }
 
   function renderNav() {
-    $('nav-start').disabled = $('nav-prev').disabled = view === 0;
+    const atStart = curPly() === 0;
+    $('nav-start').disabled = $('nav-prev').disabled = atStart;
     $('nav-next').disabled = $('nav-end').disabled = atEnd();
+  }
+
+  /** Записать линию ходов с номерами, начиная с полухода ply. */
+  function lineHTML(nodes, ply) {
+    return nodes.map((n, k) => {
+      const num = moveNum(ply + k, k === 0);
+      return (num ? `<span class="move-num">${num}</span>` : '') + sanHTML(n.san);
+    }).join(' ');
+  }
+
+  const chipHTML = (node, ply) => {
+    const num = moveNum(ply, true);
+    return `<button class="chip" data-from="${node.from}" data-to="${node.to}" data-promo="${node.promo || ''}">`
+      + `<span class="move-num">${num}</span>${sanHTML(node.san)}</button>`;
+  };
+
+  function renderHints() {
+    const head = $('hints-head');
+    const list = $('hints-list');
+    const ply = curPly();
+
+    if (isEdit()) {
+      const children = currentNode().children;
+      head.innerHTML = 'Ходы шаблона из этой позиции';
+      list.innerHTML = children.length
+        ? `<div class="hint-card"><div class="chips">${children.map((n) => chipHTML(n, ply)).join('')}</div>`
+          + `<div class="hint-line">${children.length > 1 ? 'Здесь развилка: ' + children.length + ' варианта.' : 'Сыграйте другой ход, чтобы добавить развилку.'}</div></div>`
+        : '<p class="hints-empty">Здесь линия шаблона заканчивается.</p>';
+      return;
+    }
+
+    if (!templates.length) {
+      head.innerHTML = 'Подсказки по шаблонам';
+      list.innerHTML = '<p class="hints-empty">Нажмите «+» в разделе «Шаблоны» справа, чтобы записать первую схему. Когда партия пойдёт по ней, здесь появятся подсказки.</p>';
+      return;
+    }
+
+    const found = T.matches(index, shown());
+    head.innerHTML = found.length
+      ? `Подсказки по шаблонам <span class="count">${found.length}</span>`
+      : 'Подсказки по шаблонам';
+    if (!found.length) {
+      list.innerHTML = '<p class="hints-empty">Без шаблона — позиция не совпадает ни с одной сохранённой схемой.</p>';
+      return;
+    }
+    list.innerHTML = found.map(({ tpl, next }) => {
+      let body;
+      if (next.length) {
+        const cont = T.mainline(next[0], 8).slice(1);
+        body = `<div class="hint-label">${next.length > 1 ? 'Варианты хода' : 'Следующий ход'} ${COLOR_NAME[shown().turn]}:</div>`
+          + `<div class="chips">${next.map((n) => chipHTML(n, ply)).join('')}</div>`
+          + (cont.length ? `<div class="hint-line">Дальше: ${lineHTML(cont, ply + 1)}</div>` : '');
+      } else {
+        body = '<div class="hint-line">Шаблон пройден до конца.</div>';
+      }
+      return `<div class="hint-card"><div class="hint-title">${esc(tpl.name)}</div>${body}</div>`;
+    }).join('');
+  }
+
+  function renderTemplates() {
+    const el = $('tpl-list');
+    if (!templates.length) {
+      el.innerHTML = '<p class="empty">Пока нет шаблонов.</p>';
+      return;
+    }
+    const plural = (n, a, b, c) => {
+      const m10 = n % 10, m100 = n % 100;
+      return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c;
+    };
+    el.innerHTML = templates.map((t) => {
+      const moves = T.countMoves(t.root), lines = T.countLines(t.root);
+      return `<div class="tpl-item" data-id="${t.id}">
+          <button class="tpl-open" data-act="edit" title="Открыть и редактировать">
+            <span class="tpl-title">${esc(t.name)}</span>
+            <span class="tpl-meta">${moves} ${plural(moves, 'ход', 'хода', 'ходов')} · ${lines} ${plural(lines, 'линия', 'линии', 'линий')}</span>
+          </button>
+          <button class="icon-btn" data-act="delete" title="Удалить шаблон">✕</button>
+        </div>`;
+    }).join('');
   }
 
   // ---------- Превращение пешки ----------
@@ -306,33 +589,81 @@
 
   // ---------- Кнопки и клавиши ----------
 
+  const flip = () => { flipped = !flipped; render(); };
+
   $('btn-new').addEventListener('click', () => {
     if (history.length && !confirm('Начать новую партию? Текущая будет сброшена.')) return;
     newGame();
   });
   $('btn-undo').addEventListener('click', undo);
-  $('btn-flip').addEventListener('click', () => { flipped = !flipped; render(); });
+  $('btn-flip').addEventListener('click', flip);
+  $('btn-flip2').addEventListener('click', flip);
   $('auto-flip').addEventListener('change', (e) => { autoFlip = e.target.checked; update(); });
-  $('nav-start').addEventListener('click', () => goTo(0));
-  $('nav-prev').addEventListener('click', () => goTo(view - 1));
-  $('nav-next').addEventListener('click', () => goTo(view + 1));
-  $('nav-end').addEventListener('click', () => goTo(history.length));
+  $('nav-start').addEventListener('click', () => navTo('start'));
+  $('nav-prev').addEventListener('click', () => navTo('prev'));
+  $('nav-next').addEventListener('click', () => navTo('next'));
+  $('nav-end').addEventListener('click', () => navTo('end'));
+
   $('moves').addEventListener('click', (e) => {
     const m = e.target.closest('.move');
-    if (m) goTo(Number(m.dataset.ply) + 1);
+    if (!m) return;
+    if (isEdit()) setPath(T.pathTo(draft.root, treeNodes[Number(m.dataset.node)]));
+    else view = Number(m.dataset.ply) + 1;
+    resetUI();
+    update();
   });
+
+  // Подсказки: клик по ходу — сыграть его, наведение — показать на доске
+  const chipMove = (chip) => ({ from: Number(chip.dataset.from), to: Number(chip.dataset.to), promo: chip.dataset.promo || null });
+  $('hints-list').addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    const m = T.findMove(shown(), chipMove(chip));
+    if (m) commit(m);
+  });
+  $('hints-list').addEventListener('mouseover', (e) => {
+    const chip = e.target.closest('.chip');
+    const next = chip ? chipMove(chip) : null;
+    if ((next && hoverMove && next.from === hoverMove.from && next.to === hoverMove.to) || (!next && !hoverMove)) return;
+    hoverMove = next;
+    renderBoard();
+  });
+  $('hints-list').addEventListener('mouseleave', () => { if (hoverMove) { hoverMove = null; renderBoard(); } });
+
+  $('tpl-add').addEventListener('click', () => startEditor(null));
+  $('tpl-save').addEventListener('click', saveDraft);
+  $('tpl-cancel').addEventListener('click', cancelDraft);
+  $('tpl-delmove').addEventListener('click', deleteCurrentMove);
+  $('tpl-name').addEventListener('input', (e) => { dirty = true; e.target.classList.remove('invalid'); });
+  $('tpl-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveDraft(); });
+  $('tpl-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const id = btn.closest('.tpl-item').dataset.id;
+    if (btn.dataset.act === 'delete') deleteTemplate(id);
+    else startEditor(templates.find((t) => t.id === id));
+  });
+
   $('promo').addEventListener('click', (e) => {
     if (e.target.id === 'promo') { hidePromotion(); clearSelection(); renderBoard(); }
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); return; }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(view - 1); }
-    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(view + 1); }
-    if (e.key === 'Home') { e.preventDefault(); goTo(0); }
-    if (e.key === 'End') { e.preventDefault(); goTo(history.length); }
+    const nav = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'start', End: 'end' }[e.key];
+    if (nav) { e.preventDefault(); navTo(nav); }
     if (e.key === 'Escape') { hidePromotion(); clearSelection(); renderBoard(); }
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (isEdit() && dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+  // Шаблоны, изменённые в другой вкладке
+  window.addEventListener('storage', () => {
+    templates = T.load();
+    index = T.buildIndex(templates);
+    render();
   });
 
   newGame();
