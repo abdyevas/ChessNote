@@ -1,63 +1,94 @@
-/* Интерфейс: доска, ходы мышью (клик или перетаскивание), история, отмена. */
+/*
+ * Интерфейс: доска, ходы мышью (клик или перетаскивание), запись партии,
+ * просмотр любой позиции и новое продолжение с неё (анализ).
+ */
 (function () {
   'use strict';
 
   const C = window.Chess;
-  const VS = '︎'; // принудительно текстовое (не эмодзи) начертание
-  const FILL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-  const LINE = { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' };
+  const VS = '︎';
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const COLOR_NAME = { w: 'белых', b: 'чёрных' };
   const WINNER_NAME = { w: 'Белые', b: 'Чёрные' };
   const REASONS = {
-    checkmate: 'Мат',
-    stalemate: 'Пат — у стороны, чей ход, нет ходов, но и шаха нет',
+    stalemate: 'Пат: нет ходов, но и шаха нет',
     insufficient: 'Недостаточно материала для мата',
     repetition: 'Троекратное повторение позиции',
-    fifty: 'Правило 50 ходов: 50 ходов без взятий и ходов пешками',
+    fifty: 'Правило 50 ходов без взятий и ходов пешками',
   };
 
   const $ = (id) => document.getElementById(id);
   const boardEl = $('board');
 
-  let states;      // states[0] — начальная позиция, далее после каждого хода
-  let history;     // [{ san, move }]
+  let states;   // states[0] — начальная позиция, states[k] — после k-го полухода
+  let history;  // [{ san, move }], history[k] привёл к states[k + 1]
+  let view;     // индекс позиции, которая сейчас показана на доске
   let status;
   let selected = null;
-  let targets = new Map(); // клетка -> список ходов туда (несколько при превращении)
+  let targets = new Map();
   let flipped = false;
   let autoFlip = false;
-  let gameOverDismissed = false;
   let drag = null;
 
-  const cur = () => states[states.length - 1];
+  const shown = () => states[view];
+  const atEnd = () => view === history.length;
 
-  function pieceHTML(p, cls = 'piece') {
-    const fill = `<span class="fill">${FILL[p[1]]}${VS}</span>`;
-    const line = p[0] === 'w' ? `<span class="line">${LINE[p[1]]}${VS}</span>` : '';
-    return `<div class="${cls} ${p[0] === 'w' ? 'white' : 'black'}">${fill}${line}</div>`;
-  }
+  const pieceHTML = (p, cls = 'piece') => `<div class="${cls}">${window.pieceSVG(p)}</div>`;
 
-  // ---------- Логика партии ----------
+  // ---------- Партия ----------
 
   function newGame() {
     states = [C.initialState()];
     history = [];
+    view = 0;
     clearSelection();
-    gameOverDismissed = false;
-    if (autoFlip) flipped = false;
+    hidePromotion();
     update();
   }
 
   function update() {
-    status = C.gameStatus(cur(), states.map(C.positionKey));
+    const keys = states.slice(0, view + 1).map(C.positionKey);
+    status = C.gameStatus(shown(), keys);
+    if (autoFlip) flipped = shown().turn === 'b';
     render();
+  }
+
+  function goTo(v) {
+    v = Math.max(0, Math.min(history.length, v));
+    if (v === view) return;
+    view = v;
+    clearSelection();
+    hidePromotion();
+    update();
+  }
+
+  function commit(m) {
+    const san = C.toSAN(shown(), m);
+    // Ход из середины партии — продолжение после этой позиции заменяется новым
+    states.length = view + 1;
+    history.length = view;
+    states.push(C.applyMove(shown(), m));
+    history.push({ san, move: m });
+    view = history.length;
+    clearSelection();
+    hidePromotion();
+    update();
+  }
+
+  function undo() {
+    if (!history.length) return;
+    states.pop();
+    history.pop();
+    view = history.length;
+    clearSelection();
+    hidePromotion();
+    update();
   }
 
   function select(i) {
     selected = i;
     targets = new Map();
-    for (const m of C.legalMoves(cur(), i)) {
+    for (const m of C.legalMoves(shown(), i)) {
       if (!targets.has(m.to)) targets.set(m.to, []);
       targets.get(m.to).push(m);
     }
@@ -76,28 +107,6 @@
     else commit(list[0]);
   }
 
-  function commit(m) {
-    const san = C.toSAN(cur(), m);
-    states.push(C.applyMove(cur(), m));
-    history.push({ san, move: m });
-    clearSelection();
-    hidePromotion();
-    if (autoFlip) flipped = cur().turn === 'b';
-    gameOverDismissed = false;
-    update();
-  }
-
-  function undo() {
-    if (states.length <= 1) return;
-    states.pop();
-    history.pop();
-    clearSelection();
-    hidePromotion();
-    gameOverDismissed = false;
-    if (autoFlip) flipped = cur().turn === 'b';
-    update();
-  }
-
   // ---------- Отрисовка ----------
 
   function render() {
@@ -105,12 +114,12 @@
     renderStatus();
     renderMoves();
     renderCaptured();
-    renderGameOver();
+    renderNav();
   }
 
   function renderBoard() {
-    const s = cur();
-    const last = history.length ? history[history.length - 1].move : null;
+    const s = shown();
+    const last = view > 0 ? history[view - 1].move : null;
     const checkSq = status.check ? C.kingSquare(s.board, s.turn) : -1;
     const html = [];
     for (let v = 0; v < 64; v++) {
@@ -134,28 +143,23 @@
   }
 
   function renderStatus() {
-    const s = cur();
+    const s = shown();
     const dot = $('turn-dot');
-    const text = $('status-text');
-    dot.className = 'turn-dot';
+    const box = $('result-box');
+    dot.className = 'turn-dot ' + s.turn;
+    $('status-text').textContent = `Ход ${COLOR_NAME[s.turn]}`;
+
     if (status.over) {
-      dot.classList.add('over');
-      text.textContent = status.reason === 'checkmate'
-        ? `Мат! ${WINNER_NAME[status.winner]} победили`
-        : status.reason === 'stalemate' ? 'Пат — ничья' : 'Ничья';
+      box.classList.remove('hidden');
+      box.innerHTML = status.reason === 'checkmate'
+        ? `<strong>${WINNER_NAME[status.winner]} победили</strong><span>Мат · ${status.result}</span>`
+        : `<strong>Ничья</strong><span>${REASONS[status.reason]} · ${status.result}</span>`;
+      $('status-text').textContent = 'Партия окончена';
+      dot.className = 'turn-dot over';
     } else {
-      dot.classList.add(s.turn);
-      text.textContent = `Ход ${COLOR_NAME[s.turn]}`;
+      box.classList.add('hidden');
     }
-    const alert = $('check-alert');
-    const showCheck = status.check && !status.over;
-    if (showCheck) {
-      alert.textContent = `Шах ${s.turn === 'w' ? 'белому' : 'чёрному'} королю!`;
-      // перезапуск анимации
-      alert.classList.add('hidden'); void alert.offsetWidth;
-    }
-    alert.classList.toggle('hidden', !showCheck);
-    $('btn-undo').disabled = states.length <= 1;
+    $('btn-undo').disabled = !history.length;
   }
 
   function sanHTML(san) {
@@ -167,49 +171,55 @@
     const el = $('moves');
     if (!history.length) {
       el.innerHTML = '<p class="empty">Партия ещё не началась. Белые ходят первыми.</p>';
-      return;
+    } else {
+      const rows = [];
+      for (let k = 0; k < history.length; k += 2) {
+        const cell = (idx) => {
+          const h = history[idx];
+          if (!h) return '<span></span>';
+          return `<span class="move${idx === view - 1 ? ' current' : ''}${idx >= view ? ' future' : ''}" data-ply="${idx}">${sanHTML(h.san)}</span>`;
+        };
+        rows.push(`<div class="move-row"><span class="move-num">${k / 2 + 1}.</span>${cell(k)}${cell(k + 1)}</div>`);
+      }
+      const endStatus = C.gameStatus(states[states.length - 1], states.map(C.positionKey));
+      if (endStatus.over) rows.push(`<div class="result-row">${endStatus.result}</div>`);
+      el.innerHTML = rows.join('');
+      const cur = el.querySelector('.move.current');
+      if (atEnd()) el.scrollTop = el.scrollHeight;
+      else if (cur) cur.scrollIntoView({ block: 'nearest' });
     }
-    const rows = [];
-    for (let k = 0; k < history.length; k += 2) {
-      const w = history[k], b = history[k + 1];
-      const cell = (h, idx) => (h ? `<span class="move${idx === history.length - 1 ? ' current' : ''}">${sanHTML(h.san)}</span>` : '<span></span>');
-      rows.push(`<div class="move-row"><span class="move-num">${k / 2 + 1}.</span>${cell(w, k)}${cell(b, k + 1)}</div>`);
+
+    const hint = $('view-hint');
+    if (!atEnd()) {
+      hint.textContent = 'Вы смотрите прошлую позицию. Если сделаете ход, партия продолжится с этого места.';
+      hint.classList.remove('hidden');
+    } else {
+      hint.classList.add('hidden');
     }
-    if (status.over) rows.push(`<div class="result-row">${status.result}</div>`);
-    el.innerHTML = rows.join('');
-    el.scrollTop = el.scrollHeight;
   }
 
   function renderCaptured() {
-    // Что взяли белые (чёрные фигуры) и что взяли чёрные (белые фигуры)
     const taken = { w: [], b: [] };
-    for (const h of history) {
-      if (h.move.captured) taken[h.move.piece[0]].push(h.move.captured);
+    for (let k = 0; k < view; k++) {
+      const m = history[k].move;
+      if (m.captured) taken[m.piece[0]].push(m.captured);
     }
     const order = 'qrbnp';
-    const material = (color) => cur().board.reduce((sum, p) => sum + (p && p[0] === color ? VALUE[p[1]] : 0), 0);
+    const material = (color) => shown().board.reduce((sum, p) => sum + (p && p[0] === color ? VALUE[p[1]] : 0), 0);
     const diff = material('w') - material('b');
     const line = (color) => {
       const list = taken[color].slice().sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1]));
       const adv = color === 'w' ? diff : -diff;
       return list.map((p) => pieceHTML(p, 'mini')).join('') + (adv > 0 ? `<span class="adv">+${adv}</span>` : '');
     };
-    // Снизу — сторона, которая находится у нижнего края доски
     const bottom = flipped ? 'b' : 'w';
     $('captured-bottom').innerHTML = line(bottom);
     $('captured-top').innerHTML = line(C.opp(bottom));
   }
 
-  function renderGameOver() {
-    const el = $('gameover');
-    if (!status.over || gameOverDismissed) { el.classList.add('hidden'); return; }
-    $('go-title').textContent = status.reason === 'checkmate'
-      ? `${WINNER_NAME[status.winner]} победили!`
-      : 'Ничья';
-    $('go-reason').textContent = status.reason === 'checkmate'
-      ? `Мат ${status.winner === 'w' ? 'чёрному' : 'белому'} королю · ${status.result}`
-      : `${REASONS[status.reason]} · ${status.result}`;
-    el.classList.remove('hidden');
+  function renderNav() {
+    $('nav-start').disabled = $('nav-prev').disabled = view === 0;
+    $('nav-next').disabled = $('nav-end').disabled = atEnd();
   }
 
   // ---------- Превращение пешки ----------
@@ -246,7 +256,7 @@
     const sqEl = e.target.closest('.sq');
     if (!sqEl) return;
     const i = Number(sqEl.dataset.i);
-    const s = cur();
+    const s = shown();
 
     if (selected !== null && targets.has(i)) { tryMove(i); return; }
 
@@ -269,7 +279,7 @@
       drag.started = true;
       const ghost = document.createElement('div');
       ghost.className = 'drag-ghost';
-      ghost.innerHTML = pieceHTML(cur().board[drag.from]);
+      ghost.innerHTML = pieceHTML(shown().board[drag.from]);
       document.body.appendChild(ghost);
       drag.ghost = ghost;
       const orig = boardEl.querySelector(`.sq[data-i="${drag.from}"] .piece`);
@@ -297,25 +307,31 @@
   // ---------- Кнопки и клавиши ----------
 
   $('btn-new').addEventListener('click', () => {
-    if (history.length && !status.over && !confirm('Начать новую партию? Текущая будет сброшена.')) return;
+    if (history.length && !confirm('Начать новую партию? Текущая будет сброшена.')) return;
     newGame();
   });
   $('btn-undo').addEventListener('click', undo);
   $('btn-flip').addEventListener('click', () => { flipped = !flipped; render(); });
-  $('auto-flip').addEventListener('change', (e) => {
-    autoFlip = e.target.checked;
-    flipped = autoFlip ? cur().turn === 'b' : flipped;
-    render();
+  $('auto-flip').addEventListener('change', (e) => { autoFlip = e.target.checked; update(); });
+  $('nav-start').addEventListener('click', () => goTo(0));
+  $('nav-prev').addEventListener('click', () => goTo(view - 1));
+  $('nav-next').addEventListener('click', () => goTo(view + 1));
+  $('nav-end').addEventListener('click', () => goTo(history.length));
+  $('moves').addEventListener('click', (e) => {
+    const m = e.target.closest('.move');
+    if (m) goTo(Number(m.dataset.ply) + 1);
   });
-  $('go-new').addEventListener('click', newGame);
-  $('go-undo').addEventListener('click', undo);
-  $('go-close').addEventListener('click', () => { gameOverDismissed = true; renderGameOver(); });
   $('promo').addEventListener('click', (e) => {
     if (e.target.id === 'promo') { hidePromotion(); clearSelection(); renderBoard(); }
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ')) { e.preventDefault(); undo(); }
+    if (e.target.tagName === 'INPUT') return;
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(view - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(view + 1); }
+    if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+    if (e.key === 'End') { e.preventDefault(); goTo(history.length); }
     if (e.key === 'Escape') { hidePromotion(); clearSelection(); renderBoard(); }
   });
 

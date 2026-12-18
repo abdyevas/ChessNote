@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ChessNote — шахматный черновик</title>
+  <title>ChessNote</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="top">
     <h1>ChessNote</h1>
-    <span class="subtitle">шахматный черновик</span>
   </header>
 
   <main class="layout">
@@ -24,18 +23,6 @@
             <div class="promo-choices" id="promo-choices"></div>
           </div>
         </div>
-
-        <div class="overlay hidden" id="gameover">
-          <div class="dialog">
-            <p class="go-title" id="go-title"></p>
-            <p class="go-reason" id="go-reason"></p>
-            <div class="go-buttons">
-              <button class="btn primary" id="go-new">Новая игра</button>
-              <button class="btn" id="go-undo">Отменить ход</button>
-              <button class="btn ghost-btn" id="go-close">Посмотреть доску</button>
-            </div>
-          </div>
-        </div>
       </div>
       <div class="captured" id="captured-bottom"></div>
     </section>
@@ -45,11 +32,11 @@
         <span class="turn-dot" id="turn-dot"></span>
         <span id="status-text">Ход белых</span>
       </div>
-      <div class="check-alert hidden" id="check-alert">Шах!</div>
+      <div class="result-box hidden" id="result-box"></div>
 
       <div class="controls">
         <button class="btn primary" id="btn-new">Новая игра</button>
-        <button class="btn" id="btn-undo" title="Стрелка влево или Ctrl+Z">Отменить ход</button>
+        <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить ход</button>
         <button class="btn" id="btn-flip">Перевернуть доску</button>
       </div>
       <label class="toggle">
@@ -58,13 +45,20 @@
       </label>
 
       <h2>Ходы</h2>
-      <div class="moves" id="moves">
-        <p class="empty">Партия ещё не началась. Белые ходят первыми.</p>
+      <div class="moves" id="moves"></div>
+      <p class="view-hint hidden" id="view-hint"></p>
+
+      <div class="nav">
+        <button class="btn" id="nav-start" title="В начало (Home)">⏮</button>
+        <button class="btn" id="nav-prev" title="Назад (←)">◀</button>
+        <button class="btn" id="nav-next" title="Вперёд (→)">▶</button>
+        <button class="btn" id="nav-end" title="К последнему ходу (End)">⏭</button>
       </div>
     </aside>
   </main>
 
   <script src="js/chess.js"></script>
+  <script src="js/pieces.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

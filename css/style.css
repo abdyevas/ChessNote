@@ -30,9 +30,9 @@ body {
   padding: 14px 28px;
 }
 .top h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
-.subtitle { color: var(--muted); font-size: 14px; }
 
 .layout {
+  user-select: none;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -108,18 +108,10 @@ body {
 /* ---------- Фигуры ---------- */
 .piece {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--piece-font);
-  font-size: calc(var(--sq) * .8);
-  line-height: 1;
+  inset: 4%;
   pointer-events: none;
 }
-.piece span { grid-area: 1 / 1; }
-.piece.white .fill { color: #fff; }
-.piece.white .line { color: #1b1b1b; }
-.piece.black .fill { color: #1b1b1b; text-shadow: 0 0 2px rgba(255, 255, 255, .35); }
+.piece-svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(var(--sq) * .02) 0 rgba(0, 0, 0, .18)); }
 .piece.dragging { opacity: .3; }
 
 .drag-ghost {
@@ -130,7 +122,7 @@ body {
   pointer-events: none;
   z-index: 100;
 }
-.drag-ghost .piece { font-size: calc(var(--sq) * .9); }
+.drag-ghost .piece { inset: -4%; }
 
 /* ---------- Взятые фигуры ---------- */
 .captured {
@@ -139,15 +131,11 @@ body {
   align-items: center;
   gap: 1px;
   font-family: var(--piece-font);
-  font-size: calc(var(--sq) * .38);
   color: var(--muted);
 }
 .captured .adv { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; margin-left: 8px; color: var(--muted); }
-.captured .mini { position: relative; display: inline-grid; }
-.captured .mini span { grid-area: 1 / 1; }
-.captured .mini.white .fill { color: #fff; }
-.captured .mini.white .line { color: #1b1b1b; }
-.captured .mini.black .fill { color: #1b1b1b; text-shadow: 0 0 1px rgba(255, 255, 255, .5); }
+.captured .mini { width: calc(var(--sq) * .4); height: calc(var(--sq) * .4); margin-right: -4px; }
+.captured .mini .piece-svg { filter: none; }
 
 /* ---------- Оверлеи ---------- */
 .overlay {
@@ -182,9 +170,6 @@ body {
 }
 .promo-choices button:hover { background: #ffe9a8; }
 
-.go-title { font-size: 26px; font-weight: 700; }
-.go-reason { color: var(--muted); }
-.go-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
 /* ---------- Панель ---------- */
 .panel {
@@ -205,17 +190,18 @@ body {
 .turn-dot.b { background: #111; }
 .turn-dot.over { background: var(--accent); border-color: var(--accent); }
 
-.check-alert {
-  background: var(--danger);
-  color: #fff;
-  font-weight: 700;
+.result-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel-2);
+  border-left: 4px solid var(--accent);
   border-radius: 6px;
-  padding: 6px 10px;
-  text-align: center;
-  animation: pulse 1s ease-in-out 2;
+  padding: 10px 12px;
 }
-.check-alert.hidden { display: none; }
-@keyframes pulse { 50% { transform: scale(1.04); } }
+.result-box strong { font-size: 18px; }
+.result-box span { color: var(--muted); font-size: 13px; }
+.result-box.hidden { display: none; }
 
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .controls .btn.primary { grid-column: 1 / -1; }
@@ -251,7 +237,10 @@ body {
 .move-row { display: grid; grid-template-columns: 42px 1fr 1fr; padding: 3px 12px; }
 .move-row:nth-child(odd) { background: rgba(255, 255, 255, .03); }
 .move-num { color: var(--muted); }
-.move.current { background: rgba(127, 166, 80, .35); border-radius: 4px; padding: 0 4px; margin-left: -4px; }
+.move { cursor: pointer; border-radius: 4px; padding: 0 4px; margin-left: -4px; justify-self: start; }
+.move:hover { background: rgba(255, 255, 255, .08); }
+.move.current { background: rgba(127, 166, 80, .45); }
+.move.future { color: var(--muted); }
 .move .fig { font-family: var(--piece-font); }
 .result-row { text-align: center; padding: 6px; font-weight: 700; }
 
@@ -262,3 +251,9 @@ body {
   .panel { width: var(--size); max-height: none; }
   .top { padding: 10px 14px; }
 }
+
+.view-hint { margin: 0; font-size: 12px; color: var(--muted); }
+.view-hint.hidden { display: none; }
+.nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.nav .btn { font-size: 16px; padding: 7px 0; }
+.promo-choices .piece { inset: 8%; }
