@@ -352,16 +352,12 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
 .hints-head .count { background: var(--accent); color: #fff; border-radius: 10px; padding: 0 7px; margin-left: 4px; }
 .hints-list {
   display: flex;
-  gap: 10px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 8px;
   padding-bottom: 6px;
-  scroll-snap-type: x proximity;
 }
 .hints-empty { color: var(--muted); font-size: 14px; margin: 0; }
 .hint-card {
-  flex: 0 0 auto;
-  min-width: 220px;
-  max-width: 320px;
   background: var(--panel);
   border-radius: 8px;
   padding: 10px 12px;
@@ -369,7 +365,6 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
   display: flex;
   flex-direction: column;
   gap: 6px;
-  scroll-snap-align: start;
 }
 .hint-title { font-weight: 700; font-size: 15px; }
 .hint-label { font-size: 12px; color: var(--muted); }
