@@ -4,7 +4,7 @@
 
   const COLORS = {
     w: { fill: '#f9f9f9', stroke: '#3b3a38', detail: '#3b3a38' },
-    b: { fill: '#565352', stroke: '#272625', detail: '#e9e9e9' },
+    b: { fill: '#565352', stroke: '#272625', detail: '#1c1b1a' },
   };
 
   // Части фигуры рисуются по порядку, от задних к передним.
