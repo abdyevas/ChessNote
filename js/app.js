@@ -183,16 +183,29 @@
 
   // ---------- Шаблоны ----------
 
-  function startEditor(tpl) {
+  /** Главная линия шаблона из ходов текущей партии. */
+  function rootFromGame() {
+    const root = { children: [] };
+    let node = root;
+    for (const h of history) {
+      const child = { from: h.move.from, to: h.move.to, promo: h.move.promo || null, san: h.san, children: [] };
+      node.children.push(child);
+      node = child;
+    }
+    return root;
+  }
+
+  function startEditor(tpl, fromGame) {
     mode = 'edit';
     draft = tpl
       ? { id: tpl.id, name: tpl.name, root: JSON.parse(JSON.stringify(tpl.root)) }
-      : { id: null, name: '', root: { children: [] } };
+      : { id: null, name: '', root: fromGame ? rootFromGame() : { children: [] } };
     setPath([]);
-    dirty = false;
+    if (fromGame) navTo('end');
+    dirty = !!fromGame;
     const input = $('tpl-name');
     input.value = draft.name;
-    $('edit-banner').textContent = tpl ? 'Редактирование шаблона' : 'Запись шаблона';
+    $('edit-banner').textContent = tpl ? 'Редактирование шаблона' : fromGame ? 'Шаблон из партии' : 'Запись шаблона';
     input.classList.remove('invalid');
     resetUI();
     update();
@@ -334,6 +347,7 @@
       box.classList.add('hidden');
     }
     $('btn-undo').disabled = !history.length;
+    $('btn-save-game').disabled = !history.length;
     if (isEdit()) {
       $('tpl-delmove').disabled = !path.length;
       $('tpl-promote').disabled = !branchPoint();
@@ -656,6 +670,7 @@
   $('hints-list').addEventListener('mouseleave', () => { if (hoverMove) { hoverMove = null; renderBoard(); } });
 
   $('tpl-add').addEventListener('click', () => startEditor(null));
+  $('btn-save-game').addEventListener('click', () => { if (history.length) startEditor(null, true); });
   $('tpl-save').addEventListener('click', saveDraft);
   $('tpl-cancel').addEventListener('click', cancelDraft);
   $('tpl-delmove').addEventListener('click', deleteCurrentMove);
