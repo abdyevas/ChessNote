@@ -137,6 +137,11 @@ body {
 .captured .mini { width: calc(var(--sq) * .4); height: calc(var(--sq) * .4); margin-right: -4px; }
 .captured .mini .piece-svg { filter: none; }
 
+/* Кнопка переворота под доской — только на узком экране */
+.board-foot { display: flex; align-items: center; gap: 8px; }
+.board-foot .captured { flex: 1; min-width: 0; }
+.flip-quick { display: none; flex: none; padding: 5px 10px; font-size: 13px; }
+
 /* ---------- Оверлеи ---------- */
 .overlay {
   position: absolute;
@@ -250,6 +255,7 @@ body {
   .layout { flex-direction: column; align-items: center; padding: 0 8px 16px; }
   .panel { width: var(--size); max-height: none; }
   .top { padding: 10px 14px; }
+  .flip-quick { display: inline-block; }
 }
 
 .view-hint { margin: 0; font-size: 12px; color: var(--muted); }

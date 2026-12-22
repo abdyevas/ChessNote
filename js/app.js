@@ -637,6 +637,7 @@
   $('btn-undo').addEventListener('click', undo);
   $('btn-flip').addEventListener('click', flip);
   $('btn-flip2').addEventListener('click', flip);
+  $('btn-flip-quick').addEventListener('click', flip);
   $('auto-flip').addEventListener('change', (e) => { autoFlip = e.target.checked; update(); });
   $('nav-start').addEventListener('click', () => navTo('start'));
   $('nav-prev').addEventListener('click', () => navTo('prev'));
