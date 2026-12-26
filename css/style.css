@@ -186,6 +186,7 @@ body {
   flex-direction: column;
   gap: 12px;
   max-height: calc(var(--size) + 60px);
+  overflow-y: auto; /* с карточкой вилки содержимое может быть выше панели */
 }
 .panel h2 { margin: 6px 0 0; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
 
@@ -394,3 +395,10 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
 .chip .move-num { color: inherit; opacity: .7; margin-right: 3px; font-weight: 400; }
 .sq.hint-sq { background-image: linear-gradient(rgba(70, 140, 230, .5), rgba(70, 140, 230, .5)); }
 .hints.hidden { display: none; }
+
+/* ---------- Партия сошла с шаблона ---------- */
+.fork-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel-2); border-left: 4px solid #c9a34a; border-radius: 6px; }
+.fork-box.hidden, .btn.hidden { display: none; }
+.fork-text { font-size: 14px; }
+.fork-text .fig { font-family: var(--piece-font); }
+.fork-box .btn { overflow-wrap: anywhere; }

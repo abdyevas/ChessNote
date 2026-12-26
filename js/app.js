@@ -183,16 +183,28 @@
 
   // ---------- Шаблоны ----------
 
+  const gameMoves = () => history.map((h) => ({ from: h.move.from, to: h.move.to, promo: h.move.promo || null, san: h.san }));
+
   /** Главная линия шаблона из ходов текущей партии. */
   function rootFromGame() {
     const root = { children: [] };
-    let node = root;
-    for (const h of history) {
-      const child = { from: h.move.from, to: h.move.to, promo: h.move.promo || null, san: h.san, children: [] };
-      node.children.push(child);
-      node = child;
-    }
+    T.addLine(root, [], gameMoves());
     return root;
+  }
+
+  /** Шаблоны, с которых партия сошла до показанной позиции. */
+  function departed() {
+    return T.departures(index, states, gameMoves()).filter((d) => view > d.ply);
+  }
+
+  /** Открывает шаблон в редакторе, уже добавив в него ходы партии с места расхождения. */
+  function startFork(d) {
+    const moves = gameMoves().slice(d.ply);
+    startEditor(d.tpl);
+    setPath(T.addLine(draft.root, d.path, moves));
+    dirty = true;
+    $('edit-banner').textContent = d.extend ? 'Продолжение шаблона' : 'Новая вилка в шаблоне';
+    update();
   }
 
   function startEditor(tpl, fromGame) {
@@ -301,6 +313,7 @@
     renderCaptured();
     renderNav();
     renderHints();
+    renderFork();
     renderTemplates();
   }
 
@@ -521,6 +534,19 @@
     }).join('');
   }
 
+  /** Партия сошла с шаблона: предложить вилку в нём или новый шаблон. */
+  function renderFork() {
+    const left = isEdit() ? [] : departed();
+    const box = $('fork-box');
+    box.classList.toggle('hidden', !left.length);
+    $('btn-save-game').classList.toggle('hidden', left.length > 0); // его заменяет «Создать новый шаблон»
+    if (!left.length) { box.innerHTML = ''; return; }
+    const at = left[0].ply;
+    box.innerHTML = `<div class="fork-text">Ход <span class="move-num">${moveNum(at, true)}</span>${sanHTML(history[at].san)} — не по шаблону</div>`
+      + left.map((d) => `<button class="btn primary" data-fork="${esc(d.tpl.id)}">${d.extend ? 'Продолжить шаблон' : 'Добавить вилку в'} «${esc(d.tpl.name)}»</button>`).join('')
+      + '<button class="btn" data-new-tpl>Создать новый шаблон</button>';
+  }
+
   function renderTemplates() {
     const el = $('tpl-list');
     if (!templates.length) {
@@ -672,6 +698,12 @@
 
   $('tpl-add').addEventListener('click', () => startEditor(null));
   $('btn-save-game').addEventListener('click', () => { if (history.length) startEditor(null, true); });
+  $('fork-box').addEventListener('click', (e) => {
+    if (e.target.closest('[data-new-tpl]')) { startEditor(null, true); return; }
+    const btn = e.target.closest('[data-fork]');
+    const d = btn && departed().find((x) => x.tpl.id === btn.dataset.fork);
+    if (d) startFork(d);
+  });
   $('tpl-save').addEventListener('click', saveDraft);
   $('tpl-cancel').addEventListener('click', cancelDraft);
   $('tpl-delmove').addEventListener('click', deleteCurrentMove);

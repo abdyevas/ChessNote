@@ -96,7 +96,47 @@
     return dfs(rootNode) ? path : null;
   }
 
+  /**
+   * Шаблоны, с которых партия сошла позже всего: [{ tpl, ply, path, extend }].
+   * ply — сколько полуходов партии ещё совпадало, path — узлы шаблона до этого места,
+   * extend — линия шаблона там кончилась (ход продолжит её, а не создаст вилку).
+   * Пусто, если партия всё ещё идёт по какому-то шаблону или совпадала только начальная позиция.
+   */
+  function departures(index, states, moves) {
+    const keys = states.map(C.positionKey);
+    let best = 0;
+    let out = [];
+    for (const { tpl, map } of index) {
+      let ply = keys.length - 1;
+      while (ply > 0 && !map.has(keys[ply])) ply--;
+      if (!ply || ply < best) continue;
+      if (ply > best) { best = ply; out = []; }
+      // Позиция могла получиться перестановкой ходов; предпочитаем тот же порядок, что в партии
+      const paths = map.get(keys[ply]).map((node) => pathTo(tpl.root, node) || []);
+      const path = paths.find((p) => p.length === ply && p.every((n, k) => sameMove(n, moves[k]))) || paths[0];
+      const last = path[path.length - 1] || tpl.root;
+      out.push({ tpl, ply, path, extend: !last.children.length });
+    }
+    return best === keys.length - 1 ? [] : out;
+  }
+
+  /** Дописывает ходы в дерево после пути path. Возвращает путь до последнего из них. */
+  function addLine(rootNode, path, moves) {
+    const out = [];
+    let node = rootNode;
+    for (const m of path.concat(moves)) {
+      let child = node.children.find((n) => sameMove(n, m));
+      if (!child) {
+        child = { from: m.from, to: m.to, promo: m.promo || null, san: m.san, children: [] };
+        node.children.push(child);
+      }
+      out.push(child);
+      node = child;
+    }
+    return out;
+  }
+
   const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-  root.Templates = { load, save, sameMove, findMove, buildIndex, matches, countMoves, countLines, mainline, pathTo, newId };
+  root.Templates = { load, save, sameMove, findMove, buildIndex, matches, countMoves, countLines, mainline, pathTo, departures, addLine, newId };
 })(window);
