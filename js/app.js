@@ -183,6 +183,12 @@
 
   // ---------- Шаблоны ----------
 
+  /** За кого играем: сторона, к которой повёрнута доска. При автоповороте не определена (null). */
+  const mySide = () => (autoFlip ? null : flipped ? 'b' : 'w');
+  /** Подходит ли шаблон текущей стороне. Шаблоны без указанной стороны показываем всегда. */
+  const fitsSide = (tpl) => !mySide() || !tpl.side || tpl.side === mySide();
+  const sideIndex = () => index.filter(({ tpl }) => fitsSide(tpl));
+
   const gameMoves = () => history.map((h) => ({ from: h.move.from, to: h.move.to, promo: h.move.promo || null, san: h.san }));
 
   /** Главная линия шаблона из ходов текущей партии. */
@@ -194,7 +200,7 @@
 
   /** Шаблоны, с которых партия сошла до показанной позиции. */
   function departed() {
-    return T.departures(index, states, gameMoves()).filter((d) => view > d.ply);
+    return T.departures(sideIndex(), states, gameMoves()).filter((d) => view > d.ply);
   }
 
   /** Открывает шаблон в редакторе, уже добавив в него ходы партии с места расхождения. */
@@ -251,8 +257,7 @@
       Object.assign(tpl, { name, root: draft.root, updated: now });
     } else {
       // Сторона — по положению доски; при автоповороте оно ничего не значит, сторону выберут вручную
-      const side = autoFlip ? null : flipped ? 'b' : 'w';
-      templates.push({ id: T.newId(), name, side, root: draft.root, created: now, updated: now });
+      templates.push({ id: T.newId(), name, side: mySide(), root: draft.root, created: now, updated: now });
     }
     T.save(templates);
     index = T.buildIndex(templates);
@@ -296,11 +301,11 @@
     update();
   }
 
-  /** Клик по кружку: белые -> чёрные -> белые (у шаблона без стороны сначала белые). */
+  /** Клик по кружку меняет сторону; шаблон без стороны сначала получает ту, за которую сейчас играем. */
   function toggleSide(id) {
     const tpl = templates.find((t) => t.id === id);
     if (!tpl) return;
-    tpl.side = tpl.side === 'w' ? 'b' : 'w';
+    tpl.side = tpl.side ? C.opp(tpl.side) : mySide() || 'w';
     T.save(templates);
     render();
     const btn = $('tpl-list').querySelector(`[data-id="${id}"] .side-btn`);
@@ -529,12 +534,12 @@
     $('hints').classList.toggle('hidden', !templates.length);
     if (!templates.length) return;
 
-    const found = T.matches(index, shown());
+    const found = T.matches(sideIndex(), shown());
     head.innerHTML = found.length
       ? `Подсказки по шаблонам <span class="count">${found.length}</span>`
       : 'Подсказки по шаблонам';
     if (!found.length) {
-      list.innerHTML = '<p class="hints-empty">Без шаблона — позиция не совпадает ни с одной сохранённой схемой.</p>';
+      list.innerHTML = '<p class="hints-empty">Без шаблона — позиция не совпадает ни с одной схемой' + (mySide() ? ` за ${COLOR_NAME[mySide()]}` : '') + '.</p>';
       return;
     }
     list.innerHTML = found.map(({ tpl, next }) => {
@@ -566,6 +571,8 @@
 
   function renderTemplates() {
     const el = $('tpl-list');
+    const side = mySide();
+    $('tpl-heading').textContent = 'Шаблоны' + (side ? ` за ${COLOR_NAME[side]}` : '');
     if (!templates.length) {
       el.innerHTML = '<p class="empty">Пока нет шаблонов.</p>';
       return;
@@ -574,7 +581,9 @@
       const m10 = n % 10, m100 = n % 100;
       return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c;
     };
-    el.innerHTML = templates.map((t) => {
+    const own = templates.filter(fitsSide);
+    const hidden = templates.length - own.length;
+    el.innerHTML = (own.length ? '' : `<p class="empty">Нет шаблонов за ${COLOR_NAME[side]}.</p>`) + own.map((t) => {
       const moves = T.countMoves(t.root), lines = T.countLines(t.root);
       const sideHint = `${sideText(t)}. Нажмите, чтобы ${SIDE_NAME[t.side] ? 'сменить' : 'выбрать'}`;
       return `<div class="tpl-item" data-id="${t.id}">
@@ -586,7 +595,7 @@
           <button class="icon-btn edit" data-act="edit" title="Редактировать шаблон">✎</button>
           <button class="icon-btn" data-act="delete" title="Удалить шаблон">✕</button>
         </div>`;
-    }).join('');
+    }).join('') + (hidden ? `<p class="tpl-hidden">Ещё ${hidden} за ${COLOR_NAME[C.opp(side)]} — переверните доску, чтобы увидеть.</p>` : '');
   }
 
   // ---------- Превращение пешки ----------
