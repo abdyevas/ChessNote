@@ -402,3 +402,12 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
 .fork-text { font-size: 14px; }
 .fork-text .fig { font-family: var(--piece-font); }
 .fork-box .btn { overflow-wrap: anywhere; }
+
+/* ---------- Сторона шаблона: белые / чёрные / не указана ---------- */
+.side-dot { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); }
+.side-dot.w { background: #fff; border-color: #fff; }
+.side-dot.b { background: #000; border-color: #b9bdc6; }
+.side-dot.none { border-style: dashed; }
+.hint-title .side-dot { margin-right: 8px; vertical-align: -2px; }
+.side-btn { display: flex; align-items: center; padding: 0 2px 0 12px; border: 0; background: none; cursor: pointer; }
+.side-btn:hover .side-dot { box-shadow: 0 0 0 3px rgba(127, 166, 80, .6); }

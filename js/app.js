@@ -250,7 +250,9 @@
       const tpl = templates.find((t) => t.id === draft.id);
       Object.assign(tpl, { name, root: draft.root, updated: now });
     } else {
-      templates.push({ id: T.newId(), name, root: draft.root, created: now, updated: now });
+      // Сторона — по положению доски; при автоповороте оно ничего не значит, сторону выберут вручную
+      const side = autoFlip ? null : flipped ? 'b' : 'w';
+      templates.push({ id: T.newId(), name, side, root: draft.root, created: now, updated: now });
     }
     T.save(templates);
     index = T.buildIndex(templates);
@@ -292,6 +294,17 @@
     list.unshift(bp.node);
     dirty = true;
     update();
+  }
+
+  /** Клик по кружку: белые -> чёрные -> белые (у шаблона без стороны сначала белые). */
+  function toggleSide(id) {
+    const tpl = templates.find((t) => t.id === id);
+    if (!tpl) return;
+    tpl.side = tpl.side === 'w' ? 'b' : 'w';
+    T.save(templates);
+    render();
+    const btn = $('tpl-list').querySelector(`[data-id="${id}"] .side-btn`);
+    if (btn) btn.focus();
   }
 
   function deleteTemplate(id) {
@@ -493,6 +506,10 @@
       + `<span class="move-num">${num}</span>${sanHTML(node.san)}</button>`;
   };
 
+  const SIDE_NAME = { w: 'Играю белыми', b: 'Играю чёрными' };
+  const sideText = (tpl) => SIDE_NAME[tpl.side] || 'Сторона не указана';
+  const sideDot = (tpl) => `<span class="side-dot ${SIDE_NAME[tpl.side] ? tpl.side : 'none'}" title="${sideText(tpl)}"></span>`;
+
   function renderHints() {
     const head = $('hints-head');
     const list = $('hints-list');
@@ -530,7 +547,7 @@
       } else {
         body = '<div class="hint-line">Шаблон пройден до конца.</div>';
       }
-      return `<div class="hint-card"><div class="hint-title">${esc(tpl.name)}</div>${body}</div>`;
+      return `<div class="hint-card"><div class="hint-title">${sideDot(tpl)}${esc(tpl.name)}</div>${body}</div>`;
     }).join('');
   }
 
@@ -559,7 +576,9 @@
     };
     el.innerHTML = templates.map((t) => {
       const moves = T.countMoves(t.root), lines = T.countLines(t.root);
+      const sideHint = `${sideText(t)}. Нажмите, чтобы ${SIDE_NAME[t.side] ? 'сменить' : 'выбрать'}`;
       return `<div class="tpl-item" data-id="${t.id}">
+          <button class="side-btn" data-act="side" title="${sideHint}" aria-label="${sideHint}"><span class="side-dot ${SIDE_NAME[t.side] ? t.side : 'none'}"></span></button>
           <button class="tpl-open" data-act="edit" title="Открыть и редактировать">
             <span class="tpl-title">${esc(t.name)}</span>
             <span class="tpl-meta">${moves} ${plural(moves, 'ход', 'хода', 'ходов')} · ${lines} ${plural(lines, 'линия', 'линии', 'линий')}</span>
@@ -715,6 +734,7 @@
     if (!btn) return;
     const id = btn.closest('.tpl-item').dataset.id;
     if (btn.dataset.act === 'delete') deleteTemplate(id);
+    else if (btn.dataset.act === 'side') toggleSide(id);
     else startEditor(templates.find((t) => t.id === id));
   });
 
