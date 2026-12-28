@@ -97,11 +97,15 @@
     return dfs(rootNode) ? path : null;
   }
 
+  /** Сколько полуходов должно совпасть, чтобы партия считалась похожей на шаблон: по 3 хода каждой стороны. */
+  const MIN_COMMON = 6;
+
   /**
    * Шаблоны, с которых партия сошла позже всего: [{ tpl, ply, path, extend }].
    * ply — сколько полуходов партии ещё совпадало, path — узлы шаблона до этого места,
    * extend — линия шаблона там кончилась (ход продолжит её, а не создаст вилку).
-   * Пусто, если партия всё ещё идёт по какому-то шаблону или совпадала только начальная позиция.
+   * Сравниваются позиции, поэтому порядок ходов в партии и в шаблоне может быть разным.
+   * Пусто, если партия всё ещё идёт по какому-то шаблону или совпало меньше MIN_COMMON полуходов.
    */
   function departures(index, states, moves) {
     const keys = states.map(C.positionKey);
@@ -110,7 +114,7 @@
     for (const { tpl, map } of index) {
       let ply = keys.length - 1;
       while (ply > 0 && !map.has(keys[ply])) ply--;
-      if (!ply || ply < best) continue;
+      if (ply < MIN_COMMON || ply < best) continue;
       if (ply > best) { best = ply; out = []; }
       // Позиция могла получиться перестановкой ходов; предпочитаем тот же порядок, что в партии
       const paths = map.get(keys[ply]).map((node) => pathTo(tpl.root, node) || []);
