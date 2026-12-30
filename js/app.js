@@ -769,5 +769,15 @@
     render();
   });
 
+  // Окно на половину экрана: варианты шаблонов справа, в панели, а не под доской.
+  // То же условие, что в css/style.css.
+  const HALF_SCREEN = window.matchMedia('(min-width: 600px) and (max-width: 1100px), (min-width: 600px) and (max-aspect-ratio: 5/4)');
+  function placeHints() {
+    if (HALF_SCREEN.matches) $('hints-slot').after($('hints'));
+    else document.querySelector('.board-area').append($('hints'));
+  }
+  HALF_SCREEN.addEventListener('change', placeHints);
+  placeHints();
+
   newGame();
 })();
