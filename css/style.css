@@ -8,7 +8,8 @@
   --danger: #d9534f;
   --light: #f0d9b5;
   --dark: #b58863;
-  --size: min(84vh, calc(100vw - 420px), 720px);
+  --panel-w: clamp(380px, 36vw, 600px); /* широкая, чтобы названия шаблонов были видны целиком */
+  --size: min(84vh, calc(100vw - var(--panel-w) - 92px), 720px);
   --sq: calc(var(--size) / 8);
   --piece-font: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Arial Unicode MS", sans-serif;
 }
@@ -177,15 +178,17 @@ body {
 
 
 /* ---------- Панель ---------- */
+.panel, .panel * { scrollbar-width: thin; scrollbar-color: #555b67 transparent; }
 .panel {
-  width: 320px;
+  width: var(--panel-w);
+  flex: none;
   background: var(--panel);
   border-radius: 10px;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: calc(var(--size) + 60px);
+  max-height: calc(var(--size) + 90px);
   overflow-y: auto; /* с карточкой вилки содержимое может быть выше панели */
 }
 .panel h2 { margin: 6px 0 0; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
@@ -272,7 +275,6 @@ body {
   .panel .hints { width: auto; margin: 0; flex: none; }
   .panel .hints-list { max-height: 50vh; overflow-y: auto; }
   .panel .hint-card { flex: none; background: var(--panel-2); }
-  .panel, .panel .hints-list { scrollbar-width: thin; scrollbar-color: #555b67 transparent; }
   .panel .chip { background: var(--panel); }
   .panel .chip:hover { background: var(--accent); }
 }
@@ -340,10 +342,11 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
   font-weight: 700;
 }
 .add-btn:hover:not(:disabled) { background: #8fb85c; }
-.tpl-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
+.tpl-list { display: flex; flex-direction: column; gap: 6px; max-height: max(190px, calc(var(--size) - 460px)); overflow-y: auto; }
 .tpl-list .empty { color: var(--muted); font-size: 14px; margin: 0; }
 .tpl-item { display: flex; align-items: stretch; background: var(--panel-2); border-radius: 6px; }
 .tpl-open {
+  min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -358,7 +361,7 @@ body.editing .board-wrap { box-shadow: 0 0 0 3px #c9a34a, 0 10px 30px rgba(0, 0,
   border-radius: 6px;
 }
 .tpl-open:hover { background: #3d424c; }
-.tpl-title { font-weight: 600; }
+.tpl-title { font-weight: 600; overflow-wrap: anywhere; }
 .tpl-meta { font-size: 12px; color: var(--muted); }
 .icon-btn {
   background: none;
